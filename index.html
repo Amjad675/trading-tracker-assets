@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#111827">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Trading Tracker & Journal</title>
-  <!-- version: month-start-risk-restored -->
+  <!-- version: calculator-risk-1.25-1-0.5 -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
@@ -1099,13 +1099,13 @@
 
       <label>Trade Risk Size</label>
       <div class="risk-size-actions">
-        <button class="risk-size-btn active" data-risk-size="1" type="button">1R</button>
-        <button class="risk-size-btn" data-risk-size="0.75" type="button">0.75R</button>
-        <button class="risk-size-btn" data-risk-size="0.5" type="button">0.5R</button>
+        <button class="risk-size-btn" data-calc-risk-size="1.25" type="button">1.25R</button>
+        <button class="risk-size-btn active" data-calc-risk-size="1" type="button">1R</button>
+        <button class="risk-size-btn" data-calc-risk-size="0.5" type="button">0.5R</button>
       </div>
 
       <p class="calc-note">
-        This changes the calculator risk size only. Risk / Trade is based on the month-start portfolio balance.
+        This changes calculator risk size only. The top Risk / Trade stays based on your month-start balance.
       </p>
 
       <div class="grid2">
@@ -1289,6 +1289,7 @@
     let editingTradeRow = null;
     let pnlSign = 1;
     let tradeRiskMultiple = 1;
+    let calculatorRiskMultiple = 1;
     let privacyMode = localStorage.getItem('tradingTrackerPrivacy') === '1';
     let tradePageState = {
       month: '',
@@ -1800,7 +1801,7 @@
 
       const balance = appState.stats.currentBalance;
       const fullRiskDollars = Math.round(Number(appState.stats.riskDollars || 0));
-      const effectiveRiskDollars = Math.round(fullRiskDollars * tradeRiskMultiple);
+      const effectiveRiskDollars = Math.round(fullRiskDollars * calculatorRiskMultiple);
 
       let warning = '';
       let stopPctValue = 0;
@@ -1847,7 +1848,7 @@
         leverage: lev,
         balance: balance,
         fullRiskDollars: fullRiskDollars,
-        riskMultiple: tradeRiskMultiple,
+        riskMultiple: calculatorRiskMultiple,
         riskDollars: effectiveRiskDollars,
         stopPct: stopPctValue,
         positionSize: positionSize,
@@ -1914,11 +1915,20 @@
       });
     }
 
+    function setCalculatorRiskSize(value) {
+      const parsed = Number(value);
+      calculatorRiskMultiple = [1.25, 1, 0.5].includes(parsed) ? parsed : 1;
+      document.querySelectorAll('#calculator [data-calc-risk-size]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.calcRiskSize) === calculatorRiskMultiple);
+      });
+      calculate();
+    }
+
     function setTradeRiskSize(value) {
       const parsed = Number(value);
       tradeRiskMultiple = [1, 0.75, 0.5].includes(parsed) ? parsed : 1;
 
-      document.querySelectorAll('[data-risk-size]').forEach(btn => {
+      document.querySelectorAll('#journal [data-risk-size]').forEach(btn => {
         btn.classList.toggle('active', Number(btn.dataset.riskSize) === tradeRiskMultiple);
       });
 
@@ -2259,7 +2269,10 @@
       }
     });
 
-    document.querySelectorAll('[data-risk-size]').forEach(btn => {
+    document.querySelectorAll('#calculator [data-calc-risk-size]').forEach(btn => {
+      btn.addEventListener('click', () => setCalculatorRiskSize(Number(btn.dataset.calcRiskSize)));
+    });
+    document.querySelectorAll('#journal [data-risk-size]').forEach(btn => {
       btn.addEventListener('click', () => setTradeRiskSize(Number(btn.dataset.riskSize)));
     });
     document.querySelectorAll('[data-tp-multiple]').forEach(btn => {
