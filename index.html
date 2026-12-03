@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#111827">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Trading Tracker & Journal</title>
-  <!-- version: dual-portfolio-v1 -->
+  <!-- version: dual-portfolio-trade-save-idempotent-v2 -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
@@ -2004,7 +2004,9 @@
       return pnlSign === -1 ? -Math.abs(raw) : Math.abs(raw);
     }
 
+    let pendingTradeSubmission = null;
     function saveTrade() {
+      if (mutationPending || $('saveTradeBtn').disabled) return;
       const token = $('token').value.trim();
       const normalizedPnl = getNormalizedPnl();
 
@@ -2024,6 +2026,15 @@
         pnl: normalizedPnl,
         riskMultiple: tradeRiskMultiple
       };
+      if (!editingTradeRow) {
+        const fingerprint = JSON.stringify([activePortfolio, token.trim().toUpperCase(), normalizedPnl, tradeRiskMultiple]);
+        if (!pendingTradeSubmission || pendingTradeSubmission.fingerprint !== fingerprint) {
+          const uniqueId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
+            (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+          pendingTradeSubmission = { fingerprint, id: 'trade-' + uniqueId };
+        }
+        payload.submissionId = pendingTradeSubmission.id;
+      }
 
       mutationPending = true;
       $('portfolioSelect').disabled = true;
@@ -2042,6 +2053,7 @@
       mutationPending = false;
       $('portfolioSelect').disabled = false;
       const wasEditing = !!editingTradeRow;
+      if (!wasEditing) pendingTradeSubmission = null;
 
       appState = state;
       saveCachedState(appState);
