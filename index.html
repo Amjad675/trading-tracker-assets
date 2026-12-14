@@ -1201,16 +1201,17 @@
         <div class="section-title"><h2>Hyro One-Step Trade Guard</h2><span id="hyroGuardStatus">—</span></div>
         <div id="hyroGuardText" class="small-note">Enter your trade details to check margin and position value.</div>
 <div class="hyro-check-card" id="marketCardcalcMarket">
-      <strong>Market verification · calculator</strong>
+      <strong>Automatic market verification · calculator</strong>
       <div class="field"><label for="calcMarketToken">USDT perpetual symbol</label><input id="calcMarketToken" placeholder="BTCUSDT" autocapitalize="characters"></div>
+      <details class="manual-market-fallback"><summary>Manual fallback (only if automatic sources fail)</summary>
       <div class="grid2">
         <div class="field"><label for="calcMarketCap">Market cap ($) — manual fallback</label><input id="calcMarketCap" type="number" min="0" placeholder="Only if needed"></div>
         <div class="field"><label for="calcMarketVolume">Bybit 24h turnover ($) — fallback</label><input id="calcMarketVolume" type="number" min="0" placeholder="Only if needed"></div>
       </div>
-      <div class="field"><label for="calcMarketInnovation">Bybit Innovation Zone status</label><select id="calcMarketInnovation"><option value="UNKNOWN">Not checked / unknown</option><option value="NO">No — verified by me</option><option value="YES">Yes</option></select></div>
-      <label><input type="checkbox" id="calcMarketConfirm" style="width:auto;min-height:auto"> I checked any manual values and Innovation Zone status</label>
+      <label><input type="checkbox" id="calcMarketConfirm" style="width:auto;min-height:auto"> I confirmed the optional manual fallback values against public sources</label>
+      </details>
       <button class="btn ghost" id="calcMarketVerify" type="button">Check Bybit & classify token</button>
-      <div class="hyro-result" id="calcMarketStatus">Unverified — cannot record a position yet.</div>
+      <div class="hyro-result" id="calcMarketStatus">Enter a symbol; the app will check it automatically.</div>
     </div>
         <div class="guard-meters" id="hyroGuardMeters"></div>
         <button class="btn" id="trackCalcPositionBtn" type="button" disabled>Track This Position</button>
@@ -1333,16 +1334,17 @@
       <div class="field"><label for="posStopPct">Stop Loss distance (%) — required</label><input id="posStopPct" inputmode="decimal" type="number" min="0" max="99" step="any" placeholder="e.g. 1"></div>
       <p class="small-note">Expected SL risk = position value × stop distance. Estimated costs are added using the percentage in Portfolio Settings (default 0.3%). Slippage may exceed the estimate.</p>
       <div class="hyro-check-card" id="marketCardposMarket">
-      <strong>Market verification · open position</strong>
+      <strong>Automatic market verification · open position</strong>
       <div class="field"><label for="posMarketToken">USDT perpetual symbol</label><input id="posMarketToken" placeholder="BTCUSDT" autocapitalize="characters"></div>
+      <details class="manual-market-fallback"><summary>Manual fallback (only if automatic sources fail)</summary>
       <div class="grid2">
         <div class="field"><label for="posMarketCap">Market cap ($) — manual fallback</label><input id="posMarketCap" type="number" min="0" placeholder="Only if needed"></div>
         <div class="field"><label for="posMarketVolume">Bybit 24h turnover ($) — fallback</label><input id="posMarketVolume" type="number" min="0" placeholder="Only if needed"></div>
       </div>
-      <div class="field"><label for="posMarketInnovation">Bybit Innovation Zone status</label><select id="posMarketInnovation"><option value="UNKNOWN">Not checked / unknown</option><option value="NO">No — verified by me</option><option value="YES">Yes</option></select></div>
-      <label><input type="checkbox" id="posMarketConfirm" style="width:auto;min-height:auto"> I checked any manual values and Innovation Zone status</label>
+      <label><input type="checkbox" id="posMarketConfirm" style="width:auto;min-height:auto"> I confirmed the optional manual fallback values against public sources</label>
+      </details>
       <button class="btn ghost" id="posMarketVerify" type="button">Check Bybit & classify token</button>
-      <div class="hyro-result" id="posMarketStatus">Unverified — cannot record a position yet.</div>
+      <div class="hyro-result" id="posMarketStatus">Enter a symbol; the app will check it automatically.</div>
     </div>
       <div class="field"><label for="posNote">Note (optional)</label><input id="posNote" maxlength="250" placeholder="Entry, partial fill, etc."></div>
       <div class="warning" id="posWarning"></div>
@@ -2490,23 +2492,34 @@
     function marketSummary(m) {
       return 'Classification: '+m.status+' · Bybit 24h turnover: '+(m.turnover24h==null?'Unavailable':money(m.turnover24h))+
         ' · Market cap: '+(m.marketCap==null?'Unavailable':money(m.marketCap))+
-        ' · Innovation Zone: '+m.innovation+' · Source: '+m.source+' · expires in 10 minutes.';
+        ' · Source: '+m.source+' · expires in 10 minutes.'+(m.status==='UNVERIFIED'?' Missing: '+(m.missing||[]).join(', ')+'. '+(m.errors||[]).join(' | '):'');
     }
+    let marketAutoTimerCalc=null, marketAutoTimerPos=null;
+    const pendingMarketChecks=new Set();
     async function verifyMarket(prefix){
-      if(verifyingMarket||activePortfolio!=='hyro')return;
+      if(activePortfolio!=='hyro')return;
+      if(verifyingMarket){pendingMarketChecks.add(prefix);return;}
       const token=$(prefix+'Token').value.trim();
       if(!token){toast('Enter token first.');return;}
-      const data={token,innovation:$(prefix+'Innovation').value,manualMarketCap:$(prefix+'Cap').value,manualVolume:$(prefix+'Volume').value,manualConfirmed:$(prefix+'Confirm').checked};
-      verifyingMarket=true;$(prefix+'Verify').disabled=true;$(prefix+'Status').textContent='Checking public Bybit / market cap sources…';
+      const data={token,manualMarketCap:$(prefix+'Cap').value,manualVolume:$(prefix+'Volume').value,manualConfirmed:$(prefix+'Confirm').checked};
+      verifyingMarket=true;$(prefix+'Verify').disabled=true;$(prefix+'Status').textContent='Checking public Bybit futures turnover and market cap…';
       try{
         const result=await api('verifyHyroMarket',data);
+        if(normalSymbol($(prefix+'Token').value)!==result.token){$(prefix+'Status').textContent='Symbol changed. Rechecking required.';return;}
         if(prefix==='calcMarket')marketCheckCalc=result;else marketCheckPos=result;
         $(prefix+'Token').value=result.token;
-        $(prefix+'Status').textContent=marketSummary(result)+(result.status==='UNVERIFIED'?' Missing fields must be manually verified; position saving blocked.':'');
+        $(prefix+'Status').textContent=marketSummary(result)+(result.status==='UNVERIFIED'?' Automatic verification unavailable; see source diagnostics. Position saving blocked.':'');
         $(prefix+'Status').className='hyro-result '+(result.status==='UNVERIFIED'?'hyro-warning':'hyro-good');
         calculate();validatePositionForm();
       }catch(err){if(prefix==='calcMarket')marketCheckCalc=null;else marketCheckPos=null;$(prefix+'Status').textContent='Verification failed: '+err.message;fail(err);}
-      finally{verifyingMarket=false;$(prefix+'Verify').disabled=false;}
+      finally{
+        verifyingMarket=false;$(prefix+'Verify').disabled=false;
+        if(pendingMarketChecks.size){
+          const next=pendingMarketChecks.values().next().value;
+          pendingMarketChecks.delete(next);
+          setTimeout(()=>verifyMarket(next),250);
+        }
+      }
     }
     async function saveManualRiskSnapshot(){
       if(savingRiskSnapshot||activePortfolio!=='hyro')return;
@@ -2565,7 +2578,7 @@
         exposureMetric('Low-cap cap',e.lowCapLimit||5000)+
         exposureMetric('Actual SL risk',lastCalc?.riskDollars||0)+
         exposureMetric('Projected combined SL + costs',Number(e.openRisk||0)+plannedNewRisk);
-      $('hyroGuardText').textContent=!isValid?'Enter valid entry, SL, TP and leverage.':!verified?'Verify the token first. Missing/stale market cap or Innovation Zone status cannot be assumed safe.':bad?'Trade fails low-cap, funded-stage or manual combined-risk check.':'Low-cap exposure check passed. '+(snapshot.status==='MANUAL_RECENT'?'Manual headroom checked.':'Combined drawdown headroom UNVERIFIED — update manual equity snapshot.')+' This tracker does not place exchange orders.';
+      $('hyroGuardText').textContent=!isValid?'Enter valid entry, SL, TP and leverage.':!verified?'Verify the token first. Missing or stale market data cannot be assumed safe.':bad?'Trade fails low-cap, funded-stage or manual combined-risk check.':'Low-cap exposure check passed. '+(snapshot.status==='MANUAL_RECENT'?'Manual headroom checked.':'Combined drawdown headroom UNVERIFIED — update manual equity snapshot.')+' This tracker does not place exchange orders.';
       btn.disabled=!isValid||!verified||bad;
     }
 
@@ -2639,6 +2652,7 @@
       $('cancelPositionEditBtn').style.display='block';
       $('posMarketStatus').textContent='Re-verify market before changing this position.';
       validatePositionForm();switchTab('positions');
+      scheduleMarketAutoVerify('posMarket');
     }
 
     async function saveOpenPosition() {
@@ -2670,8 +2684,20 @@
     $('posMargin').addEventListener('input',()=>{positionMarginTouched=true;validatePositionForm();});
     $('posStopPct').addEventListener('input',validatePositionForm);
     $('posToken').addEventListener('input',validatePositionForm);
-    $('posMarketToken').addEventListener('input',validatePositionForm);
-    $('calcMarketToken').addEventListener('input',calculate);
+    function scheduleMarketAutoVerify(prefix){
+      // Changing the symbol immediately invalidates the previous market ticket.
+      if(prefix==='calcMarket')marketCheckCalc=null;else marketCheckPos=null;
+      $(prefix+'Status').textContent='Checking this symbol automatically…';
+      calculate();validatePositionForm();
+      const isCalc=prefix==='calcMarket';
+      clearTimeout(isCalc?marketAutoTimerCalc:marketAutoTimerPos);
+      const token=$(prefix+'Token').value.trim();
+      if(token.length<3||activePortfolio!=='hyro')return;
+      const timer=setTimeout(()=>verifyMarket(prefix),950);
+      if(isCalc)marketAutoTimerCalc=timer;else marketAutoTimerPos=timer;
+    }
+    $('posMarketToken').addEventListener('input',()=>scheduleMarketAutoVerify('posMarket'));
+    $('calcMarketToken').addEventListener('input',()=>scheduleMarketAutoVerify('calcMarket'));
     ['calcMarket','posMarket'].forEach(prefix=>{$(prefix+'Verify').addEventListener('click',()=>verifyMarket(prefix));});
     $('saveRiskSnapshotBtn').addEventListener('click',saveManualRiskSnapshot);
     $('savePositionBtn').addEventListener('click',saveOpenPosition);
