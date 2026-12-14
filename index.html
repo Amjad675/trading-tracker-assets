@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#111827">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Trading Tracker & Journal</title>
-  <!-- version: hyro-one-step-low-cap-20261214 -->
+  <!-- version: market-data-v4-coingecko-derivatives -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
@@ -1203,7 +1203,7 @@
 <div class="hyro-check-card" id="marketCardcalcMarket">
       <strong>Market verification · calculator</strong>
       <div class="field"><label for="calcMarketToken">USDT perpetual symbol</label><input id="calcMarketToken" placeholder="BTCUSDT" autocapitalize="characters"></div>
-      <details class="manual-market-fallback"><summary>Manual fallback (if licensed providers are unavailable)</summary>
+      <details class="manual-market-fallback"><summary>Manual fallback (only if market-data sources are unavailable)</summary>
       <div class="grid2">
         <div class="field"><label for="calcMarketCap">Market cap ($) — manual fallback</label><input id="calcMarketCap" type="number" min="0" placeholder="Only if needed"></div>
         <div class="field"><label for="calcMarketVolume">Bybit 24h turnover ($) — fallback</label><input id="calcMarketVolume" type="number" min="0" placeholder="Only if needed"></div>
@@ -1336,7 +1336,7 @@
       <div class="hyro-check-card" id="marketCardposMarket">
       <strong>Market verification · open position</strong>
       <div class="field"><label for="posMarketToken">USDT perpetual symbol</label><input id="posMarketToken" placeholder="BTCUSDT" autocapitalize="characters"></div>
-      <details class="manual-market-fallback"><summary>Manual fallback (if licensed providers are unavailable)</summary>
+      <details class="manual-market-fallback"><summary>Manual fallback (only if market-data sources are unavailable)</summary>
       <div class="grid2">
         <div class="field"><label for="posMarketCap">Market cap ($) — manual fallback</label><input id="posMarketCap" type="number" min="0" placeholder="Only if needed"></div>
         <div class="field"><label for="posMarketVolume">Bybit 24h turnover ($) — fallback</label><input id="posMarketVolume" type="number" min="0" placeholder="Only if needed"></div>
@@ -2502,7 +2502,7 @@
       const token=$(prefix+'Token').value.trim();
       if(!token){toast('Enter token first.');return;}
       const data={token,manualMarketCap:$(prefix+'Cap').value,manualVolume:$(prefix+'Volume').value,manualConfirmed:$(prefix+'Confirm').checked};
-      verifyingMarket=true;$(prefix+'Verify').disabled=true;$(prefix+'Status').textContent='Checking CoinPaprika market cap and CoinGlass Bybit futures volume…';
+      verifyingMarket=true;$(prefix+'Verify').disabled=true;$(prefix+'Status').textContent='Checking CoinGecko market cap and Bybit derivatives volume…';
       try{
         const result=await api('verifyHyroMarket',data);
         if(normalSymbol($(prefix+'Token').value)!==result.token){$(prefix+'Status').textContent='Symbol changed. Rechecking required.';return;}
