@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#111827">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Trading Tracker & Journal</title>
-  <!-- version: market-data-v4-coingecko-derivatives -->
+  <!-- version: market-data-v5-hyro-manual-bybit-fallback -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
@@ -1203,15 +1203,15 @@
 <div class="hyro-check-card" id="marketCardcalcMarket">
       <strong>Market verification · calculator</strong>
       <div class="field"><label for="calcMarketToken">USDT perpetual symbol</label><input id="calcMarketToken" placeholder="BTCUSDT" autocapitalize="characters"></div>
-      <details class="manual-market-fallback"><summary>Manual fallback (only if market-data sources are unavailable)</summary>
-      <div class="grid2">
-        <div class="field"><label for="calcMarketCap">Market cap ($) — manual fallback</label><input id="calcMarketCap" type="number" min="0" placeholder="Only if needed"></div>
-        <div class="field"><label for="calcMarketVolume">Bybit 24h turnover ($) — fallback</label><input id="calcMarketVolume" type="number" min="0" placeholder="Only if needed"></div>
-      </div>
-      <label><input type="checkbox" id="calcMarketConfirm" style="width:auto;min-height:auto"> I confirmed the optional manual fallback values against public sources</label>
+      <details class="manual-market-fallback"><summary>HyroTrader Bybit 24h volume (manual fallback)</summary>
+        <div class="field"><label for="calcMarketVolume">Bybit 24-hour futures volume (USD) shown in HyroTrader</label>
+        <input id="calcMarketVolume" type="number" inputmode="decimal" min="0" step="any" placeholder="Only when automatic volume is unavailable"></div>
+        <input id="calcMarketCap" type="hidden" value="">
+        <label><input type="checkbox" id="calcMarketConfirm" style="width:auto;min-height:auto"> I checked this exact USDT futures pair in my HyroTrader portal just now</label>
+        <p class="small-note">Only used if automatic Bybit futures volume is missing. Confirmation expires after 30 minutes; changing the symbol or value requires a fresh check. CoinGecko verifies market cap automatically.</p>
       </details>
       <button class="btn ghost" id="calcMarketVerify" type="button">Verify market data</button>
-      <p class="small-note">Market cap: Powered by CoinPaprika / CoinGecko. Bybit futures 24h turnover: CoinGlass (requires server-side API key). Unknown data remains unverified.</p><div class="hyro-result" id="calcMarketStatus">Enter a symbol. Market cap uses public APIs; Bybit turnover requires CoinGlass API access.</div>
+      <p class="small-note">Market cap: CoinGecko Demo. Bybit futures volume: CoinGecko Bybit derivatives where available, or your confirmed HyroTrader portal value. Unknown data stays unverified.</p><div class="hyro-result" id="calcMarketStatus">Enter a symbol to check CoinGecko market cap and Bybit futures volume.</div>
     </div>
         <div class="guard-meters" id="hyroGuardMeters"></div>
         <button class="btn" id="trackCalcPositionBtn" type="button" disabled>Track This Position</button>
@@ -1336,15 +1336,15 @@
       <div class="hyro-check-card" id="marketCardposMarket">
       <strong>Market verification · open position</strong>
       <div class="field"><label for="posMarketToken">USDT perpetual symbol</label><input id="posMarketToken" placeholder="BTCUSDT" autocapitalize="characters"></div>
-      <details class="manual-market-fallback"><summary>Manual fallback (only if market-data sources are unavailable)</summary>
-      <div class="grid2">
-        <div class="field"><label for="posMarketCap">Market cap ($) — manual fallback</label><input id="posMarketCap" type="number" min="0" placeholder="Only if needed"></div>
-        <div class="field"><label for="posMarketVolume">Bybit 24h turnover ($) — fallback</label><input id="posMarketVolume" type="number" min="0" placeholder="Only if needed"></div>
-      </div>
-      <label><input type="checkbox" id="posMarketConfirm" style="width:auto;min-height:auto"> I confirmed the optional manual fallback values against public sources</label>
+      <details class="manual-market-fallback"><summary>HyroTrader Bybit 24h volume (manual fallback)</summary>
+        <div class="field"><label for="posMarketVolume">Bybit 24-hour futures volume (USD) shown in HyroTrader</label>
+        <input id="posMarketVolume" type="number" inputmode="decimal" min="0" step="any" placeholder="Only when automatic volume is unavailable"></div>
+        <input id="posMarketCap" type="hidden" value="">
+        <label><input type="checkbox" id="posMarketConfirm" style="width:auto;min-height:auto"> I checked this exact USDT futures pair in my HyroTrader portal just now</label>
+        <p class="small-note">Only used if automatic Bybit futures volume is missing. Confirmation expires after 30 minutes; changing the symbol or value requires a fresh check. CoinGecko verifies market cap automatically.</p>
       </details>
       <button class="btn ghost" id="posMarketVerify" type="button">Verify market data</button>
-      <p class="small-note">Market cap: Powered by CoinPaprika / CoinGecko. Bybit futures 24h turnover: CoinGlass (requires server-side API key). Unknown data remains unverified.</p><div class="hyro-result" id="posMarketStatus">Enter a symbol. Market cap uses public APIs; Bybit turnover requires CoinGlass API access.</div>
+      <p class="small-note">Market cap: CoinGecko Demo. Bybit futures volume: CoinGecko Bybit derivatives where available, or your confirmed HyroTrader portal value. Unknown data stays unverified.</p><div class="hyro-result" id="posMarketStatus">Enter a symbol to check CoinGecko market cap and Bybit futures volume.</div>
     </div>
       <div class="field"><label for="posNote">Note (optional)</label><input id="posNote" maxlength="250" placeholder="Entry, partial fill, etc."></div>
       <div class="warning" id="posWarning"></div>
@@ -2492,7 +2492,7 @@
     function marketSummary(m) {
       return 'Classification: '+m.status+' · Bybit 24h turnover: '+(m.turnover24h==null?'Unavailable':money(m.turnover24h))+
         ' · Market cap: '+(m.marketCap==null?'Unavailable':money(m.marketCap))+
-        ' · Source: '+m.source+' · expires in 10 minutes.'+(m.status==='UNVERIFIED'?' Missing: '+(m.missing||[]).join(', ')+'. Diagnostics: '+(m.errors||[]).join(' | '):'');
+        ' · Source: '+m.source+' · expires '+Math.max(0,Math.ceil((Number(m.expiresAt||0)-Date.now())/60000))+' min after verification.'+(m.status==='UNVERIFIED'?' Missing: '+(m.missing||[]).join(', ')+'. Diagnostics: '+(m.errors||[]).join(' | '):'');
     }
     let marketAutoTimerCalc=null, marketAutoTimerPos=null;
     const pendingMarketChecks=new Set();
@@ -2508,7 +2508,7 @@
         if(normalSymbol($(prefix+'Token').value)!==result.token){$(prefix+'Status').textContent='Symbol changed. Rechecking required.';return;}
         if(prefix==='calcMarket')marketCheckCalc=result;else marketCheckPos=result;
         $(prefix+'Token').value=result.token;
-        $(prefix+'Status').textContent=marketSummary(result)+(result.status==='UNVERIFIED'?' Verified sources incomplete. Provider details are listed above; position saving blocked.':'');
+        $(prefix+'Status').textContent=marketSummary(result)+(result.status==='UNVERIFIED'?' Enter the Bybit 24h volume shown in HyroTrader under manual fallback, confirm, and press Verify again if automatic data is missing.':'');
         $(prefix+'Status').className='hyro-result '+(result.status==='UNVERIFIED'?'hyro-warning':'hyro-good');
         calculate();validatePositionForm();
       }catch(err){if(prefix==='calcMarket')marketCheckCalc=null;else marketCheckPos=null;$(prefix+'Status').textContent='Verification failed: '+err.message;fail(err);}
@@ -2698,7 +2698,16 @@
     }
     $('posMarketToken').addEventListener('input',()=>scheduleMarketAutoVerify('posMarket'));
     $('calcMarketToken').addEventListener('input',()=>scheduleMarketAutoVerify('calcMarket'));
-    ['calcMarket','posMarket'].forEach(prefix=>{$(prefix+'Verify').addEventListener('click',()=>verifyMarket(prefix));});
+    ['calcMarket','posMarket'].forEach(prefix=>{
+      $(prefix+'Verify').addEventListener('click',()=>verifyMarket(prefix));
+      [prefix+'Volume',prefix+'Confirm'].forEach(id=>{
+        $(id).addEventListener(id.endsWith('Volume')?'input':'change',()=>{
+          if(prefix==='calcMarket')marketCheckCalc=null;else marketCheckPos=null;
+          $(prefix+'Status').textContent='Volume confirmation changed. Press Verify market data to issue a new 30-minute ticket.';
+          calculate();validatePositionForm();
+        });
+      });
+    });
     $('saveRiskSnapshotBtn').addEventListener('click',saveManualRiskSnapshot);
     $('savePositionBtn').addEventListener('click',saveOpenPosition);
     $('cancelPositionEditBtn').addEventListener('click',cancelPositionEdit);
