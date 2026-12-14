@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#111827">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Trading Tracker & Journal</title>
-  <!-- version: dual-portfolio-trade-save-idempotent-v2 -->
+  <!-- version: hyro-one-step-low-cap-20261214 -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
@@ -1020,24 +1020,36 @@
     }
 
 
-    .portfolio-switcher {
-      display:flex; gap:12px; align-items:center; justify-content:space-between;
-      background:rgba(255,255,255,.12); border:1px solid var(--line);
-      border-radius:20px; padding:14px; margin-bottom:12px;
-    }
-    .portfolio-switcher-copy { min-width:0; }
-    .portfolio-switcher-copy label {display:block; font-size:13px; font-weight:850; margin:0 0 4px;}
-    .portfolio-switcher-copy span {display:block; font-size:11px; color:var(--muted);}
-    .portfolio-switcher select {
-      min-width:138px; width:46%; border:1px solid var(--line); border-radius:12px;
-      color:var(--text); background:#24243f; font-size:15px; font-weight:750;
-      padding:11px 9px; max-width:185px;
-    }
-    .portfolio-switcher option { background:#24243f; color:white; }
-    .risk-size-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .google-btn-wrap.auth-busy { opacity:.5; pointer-events:none; }
-    .auth-loading {display:none; font-size:13px; text-align:center; color:var(--muted); margin:10px auto 0;}
-    .auth-loading.show {display:block;}
+    /* Dual-portfolio + Hyro exposure module */
+    .portfolio-picker {border:1px solid var(--line); border-radius:20px; background:rgba(255,255,255,.12); padding:14px; margin-bottom:14px;}
+    .portfolio-picker label {display:block;margin-bottom:8px;}
+    .portfolio-picker select, #positions select {width:100%;border:1px solid var(--line);border-radius:14px;min-height:46px;padding:10px;background:#242238;color:#fff;font-weight:700;font-size:16px;}
+    .portfolio-desc {color:var(--muted);font-size:12px;margin-top:7px;}
+    .tabs {grid-template-columns: repeat(4,minmax(0,1fr));gap:5px;}
+    .tabs .tab {padding:11px 3px;font-size:12px;overflow-wrap:anywhere;}
+    .tabs:not(.has-hyro) {grid-template-columns:repeat(3,minmax(0,1fr));}
+    .tabs:not(.has-hyro) .hyro-only {display:none!important;}
+    .hyro-guard {margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.07);}
+    .hyro-guard .section-title h2 {font-size:17px;}
+    .exposure-board,.guard-meters {display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0;}
+    .exposure-metric {background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0;}
+    .exposure-metric span {display:block;font-size:11px;color:var(--muted);margin-bottom:5px;}
+    .exposure-metric strong {font-size:17px;font-weight:900;overflow-wrap:anywhere;}
+    .guard-ok{color:var(--green)} .guard-bad{color:var(--red)}
+    .hyro-position-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap;}
+    .hyro-position-actions button{width:auto;min-height:34px;padding:5px 9px;font-size:12px;}
+    #positions .trade{display:block;}
+
+  
+    .hyro-check-card{border:1px solid var(--line);border-radius:15px;padding:12px;background:rgba(255,255,255,.04);margin:12px 0;}
+    .hyro-check-card .field{margin-top:7px;}
+    .hyro-check-card label{font-size:12px;}
+    .hyro-check-card .grid2{gap:8px;}
+    .hyro-check-card .btn{min-height:42px;margin:8px 0;}
+    .hyro-result{font-size:12px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere;}
+    .hyro-critical{color:#ff9898 !important;font-weight:800;}
+    .hyro-good{color:#94e7ad !important;font-weight:800;}
+    .hyro-warning{color:#e9bd70 !important;font-weight:800;}
 
   </style>
 </head>
@@ -1048,7 +1060,6 @@
       <h1>Trading Tracker & Journal</h1>
       <p>Sign in with your approved Google account to access your private trading journal.</p>
       <div class="google-btn-wrap" id="googleSignInBtn"></div>
-      <div id="signinLoadingText" class="auth-loading" role="status" aria-live="polite">Signing in… please wait</div>
       <div class="auth-warning" id="authMessage">Only approved accounts can read or write to the sheet.</div>
     </div>
   </section>
@@ -1069,15 +1080,13 @@
       </div>
     </div>
 
-    <section class="portfolio-switcher" aria-label="Trading portfolio">
-      <div class="portfolio-switcher-copy">
-        <label for="portfolioSelect">Active Portfolio</label>
-        <span id="portfolioRule">Choose the account to track</span>
-      </div>
+    <section class="portfolio-picker">
+      <label for="portfolioSelect">Active Portfolio</label>
       <select id="portfolioSelect" aria-label="Active trading portfolio">
         <option value="blofin">BloFin</option>
-        <option value="hyro">HyroTrader</option>
+        <option value="hyro">HyroTrader One-Step</option>
       </select>
+      <div class="portfolio-desc" id="portfolioDesc">BloFin — monthly balance-based risk</div>
     </section>
 
     <section class="hero">
@@ -1114,6 +1123,7 @@
       <button class="tab active" data-tab="calculator">Calculator</button>
       <button class="tab" data-tab="journal">Journal</button>
       <button class="tab" data-tab="withdrawals">Withdrawals</button>
+      <button class="tab hyro-only" data-tab="positions" id="positionsTab">Open Positions</button>
     </nav>
 
     <section class="card active" id="calculator">
@@ -1136,7 +1146,7 @@
       </div>
 
       <p class="calc-note">
-        Risk size scales your selected portfolio's 1R amount. BloFin recalculates monthly; HyroTrader risk remains fixed.
+        This adjusts the calculator's risk size only. BloFin uses month-start risk; Hyro One-Step uses fixed $700 for 1R.
       </p>
 
       <div class="grid2">
@@ -1186,6 +1196,25 @@
           <span>Potential R</span>
           <strong id="outPotentialR">0.00R</strong>
         </div>
+      </div>
+      <div class="hyro-guard hyro-only" id="hyroCalcGuard" style="display:none">
+        <div class="section-title"><h2>Hyro One-Step Trade Guard</h2><span id="hyroGuardStatus">—</span></div>
+        <div id="hyroGuardText" class="small-note">Enter your trade details to check margin and position value.</div>
+<div class="hyro-check-card" id="marketCardcalcMarket">
+      <strong>Market verification · calculator</strong>
+      <div class="field"><label for="calcMarketToken">USDT perpetual symbol</label><input id="calcMarketToken" placeholder="BTCUSDT" autocapitalize="characters"></div>
+      <div class="grid2">
+        <div class="field"><label for="calcMarketCap">Market cap ($) — manual fallback</label><input id="calcMarketCap" type="number" min="0" placeholder="Only if needed"></div>
+        <div class="field"><label for="calcMarketVolume">Bybit 24h turnover ($) — fallback</label><input id="calcMarketVolume" type="number" min="0" placeholder="Only if needed"></div>
+      </div>
+      <div class="field"><label for="calcMarketInnovation">Bybit Innovation Zone status</label><select id="calcMarketInnovation"><option value="UNKNOWN">Not checked / unknown</option><option value="NO">No — verified by me</option><option value="YES">Yes</option></select></div>
+      <label><input type="checkbox" id="calcMarketConfirm" style="width:auto;min-height:auto"> I checked any manual values and Innovation Zone status</label>
+      <button class="btn ghost" id="calcMarketVerify" type="button">Check Bybit & classify token</button>
+      <div class="hyro-result" id="calcMarketStatus">Unverified — cannot record a position yet.</div>
+    </div>
+        <div class="guard-meters" id="hyroGuardMeters"></div>
+        <button class="btn" id="trackCalcPositionBtn" type="button" disabled>Track This Position</button>
+        <p class="small-note">Checks include manually recorded open positions. They do not verify or place exchange orders.</p>
       </div>
     </section>
 
@@ -1268,7 +1297,7 @@
       </div>
 
       <button class="btn danger" id="saveWithdrawalBtn">Save Withdrawal</button>
-      <p class="small-note">Withdrawals reduce only the selected portfolio's balance. BloFin uses the resulting balance for its next monthly risk calculation; HyroTrader keeps a fixed base risk.</p>
+      <p class="small-note">Withdrawals apply only to the selected portfolio. BloFin uses the adjusted balance for next month's risk; Hyro One-Step's 1R remains fixed.</p>
 
       <div class="section-title" style="margin-top:22px">
         <h2>Recent Withdrawals</h2>
@@ -1276,6 +1305,52 @@
       </div>
 
       <div class="list" id="withdrawalList"></div>
+    </section>
+
+
+    <section class="card" id="positions">
+      <div class="section-title"><h2>Hyro One-Step Open Positions</h2><span id="openCountLabel">0 open</span></div>
+      <p class="small-note">Manual tracking only. Record each live position, including partial entries or increases, so the exposure check stays accurate. The exchange is the source of truth.</p>
+      <div class="exposure-board" id="exposureBoard"></div>
+      <div class="hyro-check-card">
+        <strong>Manual drawdown headroom (for combined open-risk check)</strong>
+        <p class="small-note">Enter equity at 00:00 UTC and current equity from your trading platform. These numbers are not automatically verified. Snapshot expires after 15 minutes.</p>
+        <div class="grid2"><div class="field"><label for="dailyStartEquity">00:00 UTC equity ($)</label><input id="dailyStartEquity" type="number" min="0" placeholder="100000"></div><div class="field"><label for="currentEquityInput">Current equity ($)</label><input id="currentEquityInput" type="number" min="0" placeholder="100000"></div></div>
+        <button class="btn ghost" id="saveRiskSnapshotBtn" type="button">Update manual equity snapshot</button>
+        <div class="hyro-result" id="riskSnapshotStatus">Not provided — combined risk headroom unverified.</div>
+      </div>
+      <div class="section-title" style="margin-top:20px"><h2 id="positionFormTitle">Add Open Position</h2><span>One-Step</span></div>
+      <div class="grid2">
+        <div class="field"><label for="posToken">Token</label><input id="posToken" maxlength="30" placeholder="BTCUSDT" autocapitalize="characters"></div>
+        <div class="field"><label for="posSide">Direction</label><select id="posSide"><option value="LONG">Long</option><option value="SHORT">Short</option></select></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="posNotional">Position Value ($)</label><input id="posNotional" inputmode="decimal" type="number" min="0" step="any" placeholder="100000"></div>
+        <div class="field"><label for="posLeverage">Leverage (×)</label><input id="posLeverage" inputmode="decimal" type="number" min="0.01" step="any" value="5"></div>
+      </div>
+      <div class="field"><label for="posMargin">Margin Used ($) — editable</label><input id="posMargin" inputmode="decimal" type="number" min="0" step="any" placeholder="20000"></div>
+      <p class="small-note">Margin defaults to Position Value ÷ Leverage. Override it if your exchange displays a different actual margin amount.</p>
+      <div class="field"><label for="posStopPct">Stop Loss distance (%) — required</label><input id="posStopPct" inputmode="decimal" type="number" min="0" max="99" step="any" placeholder="e.g. 1"></div>
+      <p class="small-note">Expected SL risk = position value × stop distance. Estimated costs are added using the percentage in Portfolio Settings (default 0.3%). Slippage may exceed the estimate.</p>
+      <div class="hyro-check-card" id="marketCardposMarket">
+      <strong>Market verification · open position</strong>
+      <div class="field"><label for="posMarketToken">USDT perpetual symbol</label><input id="posMarketToken" placeholder="BTCUSDT" autocapitalize="characters"></div>
+      <div class="grid2">
+        <div class="field"><label for="posMarketCap">Market cap ($) — manual fallback</label><input id="posMarketCap" type="number" min="0" placeholder="Only if needed"></div>
+        <div class="field"><label for="posMarketVolume">Bybit 24h turnover ($) — fallback</label><input id="posMarketVolume" type="number" min="0" placeholder="Only if needed"></div>
+      </div>
+      <div class="field"><label for="posMarketInnovation">Bybit Innovation Zone status</label><select id="posMarketInnovation"><option value="UNKNOWN">Not checked / unknown</option><option value="NO">No — verified by me</option><option value="YES">Yes</option></select></div>
+      <label><input type="checkbox" id="posMarketConfirm" style="width:auto;min-height:auto"> I checked any manual values and Innovation Zone status</label>
+      <button class="btn ghost" id="posMarketVerify" type="button">Check Bybit & classify token</button>
+      <div class="hyro-result" id="posMarketStatus">Unverified — cannot record a position yet.</div>
+    </div>
+      <div class="field"><label for="posNote">Note (optional)</label><input id="posNote" maxlength="250" placeholder="Entry, partial fill, etc."></div>
+      <div class="warning" id="posWarning"></div>
+      <button class="btn" id="savePositionBtn" type="button">Add Position</button>
+      <button class="btn ghost" id="cancelPositionEditBtn" type="button" style="display:none">Cancel Edit</button>
+      <div class="section-title" style="margin-top:22px"><h2>Currently Open</h2><span>Manual ledger</span></div>
+      <div class="list" id="openPositionsList"></div>
+      <p class="small-note">When a position is fully closed, tap “Mark Closed” here to free its margin and position value. Log its realized P/L separately in Journal.</p>
     </section>
 
     <div class="footer-space"></div>
@@ -1314,15 +1389,28 @@
 
   <script>
     let appState = null;
-    let activePortfolio = localStorage.getItem('tt_active_portfolio') === 'hyro' ? 'hyro' : 'blofin';
-    let portfolioRequestVersion = 0;
-    let journalRequestVersion = 0;
-    let mutationPending = false;
     let direction = 'LONG';
     let lastCalc = null;
     let editingTradeRow = null;
     let pnlSign = 1;
     let tradeRiskMultiple = 1;
+    let calcRiskMultiple = 1;
+    // One-time cache reset for the archived Hyro Core account (BloFin cache untouched).
+    if (localStorage.getItem('tt_onestep_cache_migrated_20261214') !== 'yes') {
+      localStorage.removeItem('tt_cached_state_hyro');
+      localStorage.setItem('tt_onestep_cache_migrated_20261214', 'yes');
+    }
+    let activePortfolio = localStorage.getItem('tt_selected_portfolio') === 'hyro' ? 'hyro' : 'blofin';
+    let savingTrade = false;
+    let pendingTradeSubmissionId = null;
+    let savingPosition = false;
+    let editingPositionId = null;
+    let pendingPositionId = null;
+    let positionMarginTouched = false;
+    let marketCheckCalc = null;
+    let marketCheckPos = null;
+    let verifyingMarket = false;
+    let savingRiskSnapshot = false;
     let privacyMode = localStorage.getItem('tradingTrackerPrivacy') === '1';
     let tradePageState = {
       month: '',
@@ -1374,10 +1462,10 @@
     }
 
     function saveCachedState(state) {
-      if (!state || !state.stats || !state.settings) return;
+      if (!state || !state.stats || !state.settings || state.portfolio !== activePortfolio) return;
 
       try {
-        localStorage.setItem('tt_cached_state_dual_' + activePortfolio, JSON.stringify({
+        localStorage.setItem('tt_cached_state_' + activePortfolio, JSON.stringify({
           savedAt: Date.now(),
           userEmail: authState.userEmail || '',
           state: state
@@ -1390,13 +1478,12 @@
 
     function loadCachedState() {
       try {
-        const cached = JSON.parse(localStorage.getItem('tt_cached_state_dual_' + activePortfolio) || 'null');
+        const cached = JSON.parse(localStorage.getItem('tt_cached_state_' + activePortfolio) || 'null');
 
-        if (!cached || !cached.state || !cached.state.stats || !cached.state.settings) {
+        if (!cached || !cached.state || !cached.state.stats || !cached.state.settings || cached.state.portfolio !== activePortfolio) {
           return false;
         }
 
-        if (cached.state.portfolio !== activePortfolio) return false;
         if (cached.userEmail && authState.userEmail && cached.userEmail !== authState.userEmail) {
           return false;
         }
@@ -1415,9 +1502,8 @@
     }
 
     function clearCachedState() {
-      localStorage.removeItem('tt_cached_state_dual_blofin');
-      localStorage.removeItem('tt_cached_state_dual_hyro');
-      localStorage.removeItem('tt_cached_state');
+      localStorage.removeItem('tt_cached_state_blofin');
+      localStorage.removeItem('tt_cached_state_hyro');
     }
 
     function api(action, params = {}) {
@@ -1428,6 +1514,7 @@
         }
 
         const isCreateSession = action === 'createSession';
+        const requestPortfolio = activePortfolio;
 
         if (!isCreateSession && !hasValidLocalSession()) {
           clearSession();
@@ -1438,7 +1525,7 @@
         const callbackName = '__tt_cb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
         const query = new URLSearchParams({
           ...params,
-          portfolio: params.portfolio || activePortfolio,
+          portfolio: requestPortfolio,
           action: action,
           callback: callbackName,
           _: Date.now().toString()
@@ -1477,6 +1564,7 @@
     }
 
     function bootstrapAuth() {
+      $('portfolioSelect').value = activePortfolio;
       if (!CONFIG.GOOGLE_CLIENT_ID || CONFIG.GOOGLE_CLIENT_ID.includes('PASTE_YOUR')) {
         showAuth('Paste your Google OAuth Client ID into CONFIG.GOOGLE_CLIENT_ID first.');
         return;
@@ -1520,29 +1608,22 @@
       googleButtonRendered = true;
     }
 
-    function setSigninLoading(busy) {
-      const wrap = $('googleSignInBtn');
-      if (wrap) { wrap.classList.toggle('auth-busy', !!busy); wrap.setAttribute('aria-disabled', busy ? 'true' : 'false'); }
-      const status = $('signinLoadingText');
-      if (status) status.classList.toggle('show', !!busy);
-    }
-
     function handleCredentialResponse(response) {
-      setSigninLoading(true);
       if (!response || !response.credential) {
         showAuth('Google sign-in failed. Try again.');
         return;
       }
 
       setSync('Signing in');
+      $('googleSignInBtn').style.pointerEvents = 'none';
+      $('googleSignInBtn').style.opacity = '.5';
 
       api('createSession', { idToken: response.credential })
         .then((data) => {
           saveSession(data);
-          setSigninLoading(false);
           showApp();
 
-          if (data.state && data.state.portfolio === activePortfolio) {
+          if (data.state) {
             appState = data.state;
             saveCachedState(appState);
             renderState();
@@ -1556,14 +1637,13 @@
           toast('Signed in for 30 days.');
         })
         .catch((err) => {
-          setSigninLoading(false);
           clearSession();
           fail(err);
-        });
+        })
+        .finally(() => { $('googleSignInBtn').style.pointerEvents = ''; $('googleSignInBtn').style.opacity = ''; });
     }
 
     function showAuth(message) {
-      setSigninLoading(false);
       $('appShell').style.display = 'none';
       $('authScreen').style.display = 'flex';
       $('authMessage').textContent = message || 'Only approved accounts can access this tracker.';
@@ -1642,14 +1722,13 @@
 
     function loadApp(options = {}) {
       const background = !!options.background;
-      const thisPortfolio = activePortfolio;
-      const requestVersion = ++portfolioRequestVersion;
 
       setSync(background ? 'Syncing' : 'Loading');
 
-      api('initApp', { portfolio: thisPortfolio })
+      const loadingPortfolio = activePortfolio;
+      api('initApp')
         .then((state) => {
-          if (requestVersion !== portfolioRequestVersion || thisPortfolio !== activePortfolio || state.portfolio !== activePortfolio) return;
+          if (loadingPortfolio !== activePortfolio || state.portfolio !== activePortfolio) return;
           appState = state;
           saveCachedState(appState);
           renderState();
@@ -1658,7 +1737,6 @@
           loadJournalPage({ resetPage: true, background: true });
         })
         .catch((err) => {
-          if (requestVersion !== portfolioRequestVersion || thisPortfolio !== activePortfolio) return;
           if (background && appState) {
             setSync('Cached');
             toast('Using cached data. Sync failed.');
@@ -1708,16 +1786,21 @@
     }
 
     function renderState() {
-      if (!appState || appState.portfolio !== activePortfolio) return;
+      if (!appState || !appState.stats || appState.portfolio !== activePortfolio) return;
       const s = appState.stats;
       $('portfolioSelect').value = activePortfolio;
-      $('portfolioRule').textContent = activePortfolio === 'hyro' ? 'Fixed 1R • original account balance' : '1R • monthly starting balance';
+      $('portfolioDesc').textContent = activePortfolio === 'hyro' ? 'Hyro One-Step — fixed $700 1R on $100k account' : 'BloFin — 1R based on month-start balance';
+      const isHyro = activePortfolio === 'hyro';
+      document.querySelector('.tabs').classList.toggle('has-hyro', isHyro);
+      $('hyroCalcGuard').style.display = isHyro ? 'block' : 'none';
+      if (!isHyro && document.querySelector('.tab.active')?.dataset.tab === 'positions') switchTab('calculator');
+      renderExposure();
 
       $('currentBalance').textContent = sensitiveMoney(s.currentBalance);
       $('riskDollars').textContent = sensitiveMoney(Math.round(Number(s.riskDollars || 0)));
       $('totalR').textContent = sensitiveR(s.totalR);
       $('winRate').textContent = sensitivePct(s.winRate);
-      $('calcBalanceHint').textContent = activePortfolio === 'hyro' ? `Current: ${money(s.currentBalance)} • Fixed base: ${money(appState.settings.startingBalance)}` : `Current: ${money(s.currentBalance)} • Month start: ${money(s.monthStartBalance || 0)}`;
+      $('calcBalanceHint').textContent = `Current: ${money(s.currentBalance)} • Month start: ${money(s.monthStartBalance || 0)}`;
       if ($('withdrawalCount')) {
         const count = Number(s.withdrawalsCount || (appState.withdrawals ? appState.withdrawals.length : 0) || 0);
         $('withdrawalCount').textContent = `${count} withdrawal${count === 1 ? '' : 's'}`;
@@ -1736,8 +1819,6 @@
 
       const resetPage = !!options.resetPage;
       const background = !!options.background;
-      const thisPortfolio = activePortfolio;
-      const requestVersion = ++journalRequestVersion;
       const month = $('journalMonth').value || appState.currentMonth || appState.stats.currentMonth;
 
       if (!month) return;
@@ -1748,14 +1829,14 @@
       tradePageState.month = month;
       if (!background) setSync('Loading');
 
+      const requestedPortfolio = activePortfolio;
       api('getTradesPage', {
         month: tradePageState.month,
         page: tradePageState.page,
-        pageSize: tradePageState.pageSize,
-        portfolio: thisPortfolio
+        pageSize: tradePageState.pageSize
       })
         .then((data) => {
-          if (requestVersion !== journalRequestVersion || thisPortfolio !== activePortfolio || data.portfolio !== activePortfolio) return;
+          if (requestedPortfolio !== activePortfolio || data.portfolio !== activePortfolio) return;
           tradePageState = {
             month: data.month,
             page: data.page,
@@ -1769,7 +1850,6 @@
           if (!background) setSync('Synced');
         })
         .catch((err) => {
-          if (requestVersion !== journalRequestVersion || thisPortfolio !== activePortfolio) return;
           renderTradesError(err);
           if (!background) fail(err);
         });
@@ -1861,7 +1941,7 @@
 
       const balance = appState.stats.currentBalance;
       const fullRiskDollars = Math.round(Number(appState.stats.riskDollars || 0));
-      const effectiveRiskDollars = Math.round(fullRiskDollars * tradeRiskMultiple);
+      const effectiveRiskDollars = Math.round(fullRiskDollars * calcRiskMultiple);
 
       let warning = '';
       let stopPctValue = 0;
@@ -1883,9 +1963,15 @@
         stopPctValue = direction === 'LONG' ? (entry - sl) / entry : (sl - entry) / entry;
         tpPctValue = direction === 'LONG' ? (tp - entry) / entry : (entry - tp) / entry;
         positionSize = effectiveRiskDollars / stopPctValue;
+        if (activePortfolio === 'hyro' && validMarketCheck(marketCheckCalc, $('calcMarketToken').value) && marketCheckCalc.status === 'LOW_CAP') {
+          const e = appState.exposure || {};
+          const allowed = Math.max(0, Number(e.lowCapRemaining||0));
+          positionSize = Math.min(positionSize, allowed);
+          if (positionSize <= 0) warning = 'Low-cap allowance exhausted: no additional position may be recorded.';
+        }
         marginRequired = positionSize / lev;
         potentialProfit = positionSize * tpPctValue;
-        potentialR = effectiveRiskDollars ? potentialProfit / effectiveRiskDollars : 0;
+        potentialR = positionSize * stopPctValue ? potentialProfit / (positionSize * stopPctValue) : 0;
 
         if (marginRequired > balance) {
           warning = 'Margin required is higher than your current balance. That setup may be too large.';
@@ -1908,8 +1994,8 @@
         leverage: lev,
         balance: balance,
         fullRiskDollars: fullRiskDollars,
-        riskMultiple: tradeRiskMultiple,
-        riskDollars: effectiveRiskDollars,
+        riskMultiple: calcRiskMultiple,
+        riskDollars: positionSize * stopPctValue,
         stopPct: stopPctValue,
         positionSize: positionSize,
         marginRequired: marginRequired,
@@ -1917,6 +2003,7 @@
         potentialProfit: potentialProfit,
         potentialR: potentialR
       };
+      renderCalculatorGuard(positionSize, marginRequired, !warning && positionSize > 0);
     }
 
     function setTPMultiple(multiple) {
@@ -1977,9 +2064,9 @@
 
     function setTradeRiskSize(value) {
       const parsed = Number(value);
-      tradeRiskMultiple = [1, 0.75, 0.5].includes(parsed) ? parsed : 1;
+      tradeRiskMultiple = [1, 0.5].includes(parsed) ? parsed : 1;
 
-      document.querySelectorAll('[data-risk-size]').forEach(btn => {
+      document.querySelectorAll('#journal [data-risk-size]').forEach(btn => {
         btn.classList.toggle('active', Number(btn.dataset.riskSize) === tradeRiskMultiple);
       });
 
@@ -2004,9 +2091,8 @@
       return pnlSign === -1 ? -Math.abs(raw) : Math.abs(raw);
     }
 
-    let pendingTradeSubmission = null;
     function saveTrade() {
-      if (mutationPending || $('saveTradeBtn').disabled) return;
+      if (savingTrade) return;
       const token = $('token').value.trim();
       const normalizedPnl = getNormalizedPnl();
 
@@ -2024,19 +2110,11 @@
         row: editingTradeRow,
         token: token,
         pnl: normalizedPnl,
-        riskMultiple: tradeRiskMultiple
+        riskMultiple: tradeRiskMultiple,
+        submissionId: editingTradeRow ? '' : (pendingTradeSubmissionId || (pendingTradeSubmissionId = makeId()))
       };
-      if (!editingTradeRow) {
-        const fingerprint = JSON.stringify([activePortfolio, token.trim().toUpperCase(), normalizedPnl, tradeRiskMultiple]);
-        if (!pendingTradeSubmission || pendingTradeSubmission.fingerprint !== fingerprint) {
-          const uniqueId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
-            (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
-          pendingTradeSubmission = { fingerprint, id: 'trade-' + uniqueId };
-        }
-        payload.submissionId = pendingTradeSubmission.id;
-      }
 
-      mutationPending = true;
+      savingTrade = true;
       $('portfolioSelect').disabled = true;
       setSync('Saving');
       showScreenLoader(editingTradeRow ? 'SAVING' : 'SYNCING', editingTradeRow ? 'Updating your closed trade...' : 'Saving your closed trade...');
@@ -2050,10 +2128,7 @@
     }
 
     function onTradeSaved(state) {
-      mutationPending = false;
-      $('portfolioSelect').disabled = false;
       const wasEditing = !!editingTradeRow;
-      if (!wasEditing) pendingTradeSubmission = null;
 
       appState = state;
       saveCachedState(appState);
@@ -2062,6 +2137,9 @@
       resetTradeForm();
       loadJournalPage({ resetPage: true, background: true });
 
+      savingTrade = false;
+      $('portfolioSelect').disabled = false;
+      pendingTradeSubmissionId = null;
       $('saveTradeBtn').disabled = false;
       hideScreenLoader();
       setSync('Synced');
@@ -2069,8 +2147,9 @@
     }
 
     function onTradeSaveFailed(err) {
-      mutationPending = false;
+      savingTrade = false;
       $('portfolioSelect').disabled = false;
+      // Retain pendingTradeSubmissionId for safe retries after a timeout.
       $('saveTradeBtn').disabled = false;
       hideScreenLoader();
       fail(err);
@@ -2102,6 +2181,7 @@
 
     function resetTradeForm() {
       editingTradeRow = null;
+      pendingTradeSubmissionId = null;
 
       $('token').value = '';
       $('pnl').value = '';
@@ -2117,8 +2197,6 @@
     function deleteTrade(row) {
       if (!confirm('Delete this trade? This will recalculate balances and R values after it.')) return;
 
-      mutationPending = true;
-      $('portfolioSelect').disabled = true;
       setSync('Deleting');
       showScreenLoader('SYNCING', 'Deleting trade and recalculating balances...');
 
@@ -2134,13 +2212,11 @@
           }
           loadJournalPage({ resetPage: false, background: true });
 
-          mutationPending = false;
-          $('portfolioSelect').disabled = false;
           hideScreenLoader();
           setSync('Synced');
           toast('Trade deleted.');
         })
-        .catch(err => { mutationPending = false; $('portfolioSelect').disabled = false; hideScreenLoader(); fail(err); });
+        .catch(fail);
     }
 
 
@@ -2161,6 +2237,7 @@
     }
 
     async function saveWithdrawal() {
+      if ($('saveWithdrawalBtn').disabled) return;
       const amount = getWithdrawalAmount();
 
       if (amount === null) {
@@ -2173,8 +2250,6 @@
         note: $('withdrawalNote').value.trim()
       };
 
-      mutationPending = true;
-      $('portfolioSelect').disabled = true;
       setSync('Saving');
       showScreenLoader('SYNCING', 'Saving withdrawal and updating portfolio...');
       $('saveWithdrawalBtn').disabled = true;
@@ -2192,8 +2267,6 @@
       } catch (err) {
         fail(err);
       } finally {
-        mutationPending = false;
-        $('portfolioSelect').disabled = false;
         $('saveWithdrawalBtn').disabled = false;
         hideScreenLoader();
       }
@@ -2290,32 +2363,6 @@
         });
     }
 
-    function switchPortfolio(next) {
-      if (!['blofin','hyro'].includes(next) || next === activePortfolio) return;
-      if (mutationPending) {
-        $('portfolioSelect').value = activePortfolio;
-        toast('Finish saving before switching portfolios.');
-        return;
-      }
-      activePortfolio = next;
-      localStorage.setItem('tt_active_portfolio', next);
-      portfolioRequestVersion++;
-      journalRequestVersion++;
-      appState = null;
-      resetTradeForm();
-      tradePageState = { month: '', page: 1, pageSize: 10, total: 0, totalPages: 1, trades: [] };
-      $('journalMonth').value = '';
-      $('currentBalance').textContent = '—';
-      $('riskDollars').textContent = '—';
-      $('totalR').textContent = '—';
-      $('winRate').textContent = '—';
-      $('tradeList').innerHTML = '<div class="empty">Loading journal…</div>';
-      $('withdrawalList').innerHTML = '<div class="empty">Loading withdrawals…</div>';
-      $('portfolioRule').textContent = next === 'hyro' ? 'Fixed 1R • original account balance' : '1R • monthly starting balance';
-      const hasCache = loadCachedState();
-      loadApp({ background: hasCache });
-    }
-
     function switchTab(tabName) {
       document.querySelectorAll('.tab').forEach(b => {
         b.classList.toggle('active', b.dataset.tab === tabName);
@@ -2335,8 +2382,6 @@
       }[c]));
     }
 
-    $('portfolioSelect').value = activePortfolio;
-    $('portfolioSelect').addEventListener('change', (event) => switchPortfolio(event.target.value));
     document.querySelectorAll('.tab').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
@@ -2374,7 +2419,7 @@
       }
     });
 
-    document.querySelectorAll('[data-risk-size]').forEach(btn => {
+    document.querySelectorAll('#journal [data-risk-size]').forEach(btn => {
       btn.addEventListener('click', () => setTradeRiskSize(Number(btn.dataset.riskSize)));
     });
     document.querySelectorAll('[data-tp-multiple]').forEach(btn => {
@@ -2398,6 +2443,244 @@
       }
     });
 
+
+    function makeId() {
+      return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
+        ('tt-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+    }
+
+    function switchPortfolio(next) {
+      if (savingTrade || savingPosition) return;
+      const v = next === 'hyro' ? 'hyro' : 'blofin';
+      if (v === activePortfolio) return;
+      activePortfolio = v;
+      localStorage.setItem('tt_selected_portfolio', activePortfolio);
+      appState = null;
+      resetTradeForm();
+      cancelPositionEdit();
+      marketCheckCalc=null;marketCheckPos=null;
+      tradePageState = { month:'',page:1,pageSize:10,total:0,totalPages:1,trades:[] };
+      $('tradeList').innerHTML = '<div class="empty">Loading this portfolio…</div>';
+      $('journalMonth').value = '';
+      $('portfolioSelect').value = activePortfolio;
+      const cached = loadCachedState();
+      if (!cached) {
+        ['currentBalance','riskDollars'].forEach(id => { $(id).textContent = '—'; });
+        ['totalR','winRate'].forEach(id => { $(id).textContent = '—'; });
+      }
+      if (v === 'blofin' && document.querySelector('.tab.active')?.dataset.tab === 'positions') switchTab('calculator');
+      loadApp({background:cached});
+    }
+
+    function setCalculatorRiskSize(value) {
+      calcRiskMultiple = Number(value) === 0.5 ? 0.5 : 1;
+      document.querySelectorAll('#calculator [data-risk-size]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.riskSize) === calcRiskMultiple);
+      });
+      calculate();
+    }
+
+    function normalSymbol(value) {
+      const raw=String(value||'').toUpperCase().replace(/[\s\/_-]/g,'');
+      return raw.endsWith('USDT')?raw:raw+'USDT';
+    }
+    function validMarketCheck(m,token) {
+      return !!m && m.token===normalSymbol(token) && m.status!=='UNVERIFIED' && Date.now()<Number(m.expiresAt||0);
+    }
+    function marketSummary(m) {
+      return 'Classification: '+m.status+' · Bybit 24h turnover: '+(m.turnover24h==null?'Unavailable':money(m.turnover24h))+
+        ' · Market cap: '+(m.marketCap==null?'Unavailable':money(m.marketCap))+
+        ' · Innovation Zone: '+m.innovation+' · Source: '+m.source+' · expires in 10 minutes.';
+    }
+    async function verifyMarket(prefix){
+      if(verifyingMarket||activePortfolio!=='hyro')return;
+      const token=$(prefix+'Token').value.trim();
+      if(!token){toast('Enter token first.');return;}
+      const data={token,innovation:$(prefix+'Innovation').value,manualMarketCap:$(prefix+'Cap').value,manualVolume:$(prefix+'Volume').value,manualConfirmed:$(prefix+'Confirm').checked};
+      verifyingMarket=true;$(prefix+'Verify').disabled=true;$(prefix+'Status').textContent='Checking public Bybit / market cap sources…';
+      try{
+        const result=await api('verifyHyroMarket',data);
+        if(prefix==='calcMarket')marketCheckCalc=result;else marketCheckPos=result;
+        $(prefix+'Token').value=result.token;
+        $(prefix+'Status').textContent=marketSummary(result)+(result.status==='UNVERIFIED'?' Missing fields must be manually verified; position saving blocked.':'');
+        $(prefix+'Status').className='hyro-result '+(result.status==='UNVERIFIED'?'hyro-warning':'hyro-good');
+        calculate();validatePositionForm();
+      }catch(err){if(prefix==='calcMarket')marketCheckCalc=null;else marketCheckPos=null;$(prefix+'Status').textContent='Verification failed: '+err.message;fail(err);}
+      finally{verifyingMarket=false;$(prefix+'Verify').disabled=false;}
+    }
+    async function saveManualRiskSnapshot(){
+      if(savingRiskSnapshot||activePortfolio!=='hyro')return;
+      savingRiskSnapshot=true;$('saveRiskSnapshotBtn').disabled=true;
+      try{const state=await api('saveHyroRiskSnapshot',{dailyStartEquity:$('dailyStartEquity').value,currentEquity:$('currentEquityInput').value});appState=state;saveCachedState(state);renderState();calculate();toast('Manual equity snapshot updated.');}
+      catch(err){fail(err);}finally{savingRiskSnapshot=false;$('saveRiskSnapshotBtn').disabled=false;}
+    }
+
+    function exposureMetric(label,value,css='') {
+      return '<div class="exposure-metric"><span>' + escapeHtml(label) + '</span><strong class="' + css + '">' + money(value) + '</strong></div>';
+    }
+    function renderExposure() {
+      if (!$('exposureBoard') || !appState || appState.portfolio !== 'hyro') return;
+      const e = appState.exposure || {};
+      $('openCountLabel').textContent = Number(e.openCount||0) + ' open';
+      $('exposureBoard').innerHTML = exposureMetric('All open notional',e.notionalUsed||0) +
+        exposureMetric('Low-cap / unverified notional',e.lowCapUsed||0,e.overLowCap?'hyro-critical':'') +
+        exposureMetric('Low-cap allowance remaining',Math.max(0,e.lowCapRemaining||0)) +
+        exposureMetric('Combined planned SL + costs',e.openRisk||0) +
+        exposureMetric('Margin in use',e.marginUsed||0) +
+        exposureMetric(e.fundedLimitsActive?'Funded margin limit (ACTIVE)':'Funded margin limit (inactive in evaluation)',e.marginLimit||0);
+      const positions = appState.openPositions || [];
+      $('openPositionsList').innerHTML = positions.length ? positions.map(p =>
+        '<article class="trade"><div><h3>' + escapeHtml(p.token) + ' · ' + escapeHtml(p.side) + '</h3>' +
+        '<p>' + money(p.notional) + ' notional · ' + money(p.margin) + ' margin · ' + escapeHtml(p.leverage) + '×</p>' +
+        '<p>Status: ' + escapeHtml(p.marketStatus) + ' · SL distance: ' + escapeHtml(p.stopPct) + '% · planned SL: ' + money(p.plannedRisk||0) + ' · cost buffer: ' + money(p.costAllowance||0) + '</p>' +
+        '<p>' + escapeHtml(p.note||p.date||'') + '</p></div>' +
+        '<div class="hyro-position-actions"><button type="button" class="mini-btn edit" data-edit-position="' + escapeHtml(p.positionId) + '">Edit</button>' +
+        '<button type="button" class="mini-btn delete" data-close-position="' + escapeHtml(p.positionId) + '">Mark Closed</button></div></article>'
+      ).join('') : '<div class="empty">No open positions recorded yet.</div>';
+      const snapshot=appState.riskSnapshot||{};
+      $('riskSnapshotStatus').textContent = snapshot.status==='MANUAL_RECENT' ?
+        'Manual observation (not exchange-verified): daily headroom ' + money(snapshot.dailyBuffer) +
+        ' · overall headroom ' + money(snapshot.overallBuffer) + ' · combined open planned risk ' + money(e.openRisk||0) :
+        'UNVERIFIED drawdown headroom — enter a current manual equity snapshot before relying on combined-risk checks.';
+      validatePositionForm();
+    }
+
+    function renderCalculatorGuard(newNotional, newMargin, isValid) {
+      const btn=$('trackCalcPositionBtn');if(!btn)return;
+      btn.disabled=true;
+      if(activePortfolio!=='hyro'||!appState||appState.portfolio!=='hyro')return;
+      const e=appState.exposure||{};
+      const verified=validMarketCheck(marketCheckCalc,$('calcMarketToken').value);
+      const status=verified?marketCheckCalc.status:'UNVERIFIED';
+            const projectedLow=Number(e.lowCapUsed||0)+(status==='LOW_CAP'?Number(newNotional||0):0);
+      const lowCapBad=verified&&status==='LOW_CAP'&&projectedLow>Number(e.lowCapLimit||5000)+.005;
+      const fundedBad=e.fundedLimitsActive&&(Number(e.marginUsed)+newMargin>Number(e.marginLimit)+.005||Number(e.notionalUsed)+newNotional>Number(e.notionalLimit)+.005);
+      const snapshot=appState.riskSnapshot||{};
+      const plannedNewRisk=Number(newNotional||0)*Number($('entry').value&&$('stopLoss').value?Math.abs(Number($('entry').value)-Number($('stopLoss').value))/Number($('entry').value):0)+Number(newNotional||0)*Number(e.feeBufferPct ?? .003);
+      const headroomBad=snapshot.status==='MANUAL_RECENT'&&Number(e.openRisk||0)+plannedNewRisk>snapshot.headroom+.005;
+      const bad=lowCapBad||fundedBad||headroomBad;
+      $('hyroGuardStatus').textContent=!isValid?'Enter trade':!verified?'UNVERIFIED':bad?'BLOCKED':'Checked';
+      $('hyroGuardStatus').className=bad?'hyro-critical':verified?'hyro-good':'hyro-warning';
+      $('hyroGuardMeters').innerHTML = exposureMetric('Projected low-cap notional',projectedLow,lowCapBad?'hyro-critical':'')+
+        exposureMetric('Low-cap cap',e.lowCapLimit||5000)+
+        exposureMetric('Actual SL risk',lastCalc?.riskDollars||0)+
+        exposureMetric('Projected combined SL + costs',Number(e.openRisk||0)+plannedNewRisk);
+      $('hyroGuardText').textContent=!isValid?'Enter valid entry, SL, TP and leverage.':!verified?'Verify the token first. Missing/stale market cap or Innovation Zone status cannot be assumed safe.':bad?'Trade fails low-cap, funded-stage or manual combined-risk check.':'Low-cap exposure check passed. '+(snapshot.status==='MANUAL_RECENT'?'Manual headroom checked.':'Combined drawdown headroom UNVERIFIED — update manual equity snapshot.')+' This tracker does not place exchange orders.';
+      btn.disabled=!isValid||!verified||bad;
+    }
+
+    function syncPositionMarginEstimate() {
+      if (positionMarginTouched) return;
+      const n = Number($('posNotional').value), l = Number($('posLeverage').value);
+      $('posMargin').value = n>0&&l>0 ? (n/l).toFixed(2) : '';
+    }
+
+    function validatePositionForm() {
+      const label=$('posWarning');if(!label||activePortfolio!=='hyro'||!appState||!appState.exposure)return false;
+      const notional=Number($('posNotional').value),margin=Number($('posMargin').value),leverage=Number($('posLeverage').value),stopPct=Number($('posStopPct').value);
+      const verified=validMarketCheck(marketCheckPos,$('posMarketToken').value) && normalSymbol($('posToken').value)===marketCheckPos.token;
+      const existing=(appState.openPositions||[]).filter(p=>p.positionId!==editingPositionId),e=appState.exposure||{};
+      const lowUsed=existing.filter(p=>p.marketStatus!=='NON_LOW_CAP').reduce((s,p)=>s+Number(p.notional||0),0);
+      const lowBad=verified&&marketCheckPos.status==='LOW_CAP'&&lowUsed+notional>Number(e.lowCapLimit||5000)+.005;
+      const fundedBad=e.fundedLimitsActive&&(existing.reduce((s,p)=>s+Number(p.notional||0),0)+notional>Number(e.notionalLimit)+.005||existing.reduce((s,p)=>s+Number(p.margin||0),0)+margin>Number(e.marginLimit)+.005);
+      const tooLowMargin=margin+.005<Math.round(notional/leverage*100)/100;
+      const validNumbers=notional>0&&margin>0&&leverage>0&&stopPct>0&&stopPct<100;
+      const snapshot=appState.riskSnapshot||{};
+      const existingRisk=existing.reduce((s,p)=>s+Number(p.plannedRisk||0)+Number(p.costAllowance||0),0);
+      const planned=notional*stopPct/100+notional*Number(e.feeBufferPct ?? .003);
+      const riskBad=snapshot.status==='MANUAL_RECENT'&&existingRisk+planned>snapshot.headroom+.005;
+      const bad=!validNumbers||!verified||lowBad||fundedBad||tooLowMargin||riskBad;
+      label.textContent=!validNumbers?'Enter valid position size, leverage, margin and stop distance.':!verified?'Verify the position token with fresh market data before saving.':tooLowMargin?'Margin cannot be below Position Value ÷ Leverage.':lowBad?'Low-cap exposure exceeds the $5,000 combined allowance.':fundedBad?'Funded-stage exposure limit exceeded.':riskBad?'Combined planned stops plus estimated costs exceed manually reported drawdown headroom.':'';
+      label.classList.toggle('show',bad);
+      $('savePositionBtn').disabled=bad||savingPosition;
+      return !bad;
+    }
+
+    function trackCalculatedPosition() {
+      if(!lastCalc||!lastCalc.valid||activePortfolio!=='hyro')return;
+      if(!validMarketCheck(marketCheckCalc,$('calcMarketToken').value)){toast('Verify the calculator token first.');return;}
+      if($('trackCalcPositionBtn').disabled){toast('Trade guard blocked this setup.');return;}
+      cancelPositionEdit();
+      marketCheckPos=marketCheckCalc;
+      $('posSide').value=direction;
+      $('posToken').value=marketCheckPos.token;
+      $('posMarketToken').value=marketCheckPos.token;
+      $('posMarketStatus').textContent=marketSummary(marketCheckPos);
+      $('posNotional').value=Number(lastCalc.positionSize).toFixed(2);
+      $('posLeverage').value=Number(lastCalc.leverage);
+      $('posMargin').value=Number(lastCalc.marginRequired).toFixed(2);
+      $('posStopPct').value=(Number(lastCalc.stopPct)*100).toFixed(4);
+      positionMarginTouched=false;
+      switchTab('positions');validatePositionForm();
+      toast('Review details, then record ONLY if actually opened on HyroTrader.');
+    }
+
+    function cancelPositionEdit() {
+      editingPositionId=null;pendingPositionId=null;positionMarginTouched=false;
+      marketCheckPos=null;
+      ['posToken','posNotional','posMargin','posNote','posStopPct','posMarketToken'].forEach(id=>{if($(id))$(id).value='';});
+      if($('posSide'))$('posSide').value='LONG';if($('posLeverage'))$('posLeverage').value='5';
+      if($('positionFormTitle'))$('positionFormTitle').textContent='Add Open Position';
+      if($('savePositionBtn'))$('savePositionBtn').textContent='Add Position';
+      if($('cancelPositionEditBtn'))$('cancelPositionEditBtn').style.display='none';
+      if($('posWarning'))$('posWarning').classList.remove('show');
+      if($('posMarketStatus'))$('posMarketStatus').textContent='Unverified — check this token before recording.';
+    }
+
+    function editOpenPosition(id) {
+      const p=(appState?.openPositions||[]).find(x=>x.positionId===id);
+      if(!p){toast('Position not found.');return;}
+      editingPositionId=id;pendingPositionId=null;marketCheckPos=null;
+      $('posToken').value=p.token;$('posMarketToken').value=p.token;$('posSide').value=p.side;
+      $('posNotional').value=p.notional;$('posLeverage').value=p.leverage;
+      $('posMargin').value=p.margin;$('posStopPct').value=p.stopPct||'';
+      $('posNote').value=p.note||'';positionMarginTouched=true;
+      $('positionFormTitle').textContent='Edit Open Position';$('savePositionBtn').textContent='Update Position';
+      $('cancelPositionEditBtn').style.display='block';
+      $('posMarketStatus').textContent='Re-verify market before changing this position.';
+      validatePositionForm();switchTab('positions');
+    }
+
+    async function saveOpenPosition() {
+      if(savingPosition||activePortfolio!=='hyro'||!appState)return;
+      if(!validatePositionForm()){toast('Check the required exposure and market verification fields.');return;}
+      const action=editingPositionId?'updateOpenPosition':'addOpenPosition';
+      pendingPositionId=editingPositionId||pendingPositionId||makeId();
+      const payload={positionId:pendingPositionId,token:$('posToken').value,notional:Number($('posNotional').value),margin:Number($('posMargin').value),leverage:Number($('posLeverage').value),stopPct:Number($('posStopPct').value),marketTicket:marketCheckPos.ticket,side:$('posSide').value,note:$('posNote').value.trim()};
+      savingPosition=true;$('savePositionBtn').disabled=true;$('portfolioSelect').disabled=true;setSync('Saving');
+      try{const state=await api(action,payload);if(state.portfolio==='hyro'){appState=state;saveCachedState(state);}cancelPositionEdit();renderState();calculate();setSync('Synced');toast('Position saved.');}
+      catch(err){fail(err);}finally{savingPosition=false;$('portfolioSelect').disabled=false;validatePositionForm();}
+    }
+
+    async function closeOpenPosition(id) {
+      if(savingPosition||!confirm('Mark this position fully closed? Log final P/L in Journal separately.')) return;
+      savingPosition=true; $('portfolioSelect').disabled=true;setSync('Saving');
+      try {const st=await api('closeOpenPosition',{positionId:id});
+        if(st.portfolio==='hyro'){appState=st;saveCachedState(st);} renderState();calculate();setSync('Synced');toast('Position closed in tracker.');
+      }catch(err){fail(err);}finally{savingPosition=false;$('portfolioSelect').disabled=false;}
+    }
+
+
+    $('portfolioSelect').value=activePortfolio;
+    $('portfolioSelect').addEventListener('change', e=>switchPortfolio(e.target.value));
+    document.querySelectorAll('#calculator [data-risk-size]').forEach(btn=>btn.addEventListener('click',()=>setCalculatorRiskSize(btn.dataset.riskSize)));
+    $('trackCalcPositionBtn').addEventListener('click',trackCalculatedPosition);
+    $('posNotional').addEventListener('input',()=>{syncPositionMarginEstimate();validatePositionForm();});
+    $('posLeverage').addEventListener('input',()=>{syncPositionMarginEstimate();validatePositionForm();});
+    $('posMargin').addEventListener('input',()=>{positionMarginTouched=true;validatePositionForm();});
+    $('posStopPct').addEventListener('input',validatePositionForm);
+    $('posToken').addEventListener('input',validatePositionForm);
+    $('posMarketToken').addEventListener('input',validatePositionForm);
+    $('calcMarketToken').addEventListener('input',calculate);
+    ['calcMarket','posMarket'].forEach(prefix=>{$(prefix+'Verify').addEventListener('click',()=>verifyMarket(prefix));});
+    $('saveRiskSnapshotBtn').addEventListener('click',saveManualRiskSnapshot);
+    $('savePositionBtn').addEventListener('click',saveOpenPosition);
+    $('cancelPositionEditBtn').addEventListener('click',cancelPositionEdit);
+    $('openPositionsList').addEventListener('click', e=>{
+      const b=e.target.closest('button'); if(!b)return;
+      if(b.dataset.editPosition) editOpenPosition(b.dataset.editPosition);
+      if(b.dataset.closePosition) closeOpenPosition(b.dataset.closePosition);
+    });
     window.addEventListener('load', bootstrapAuth);
   </script>
 </body>
